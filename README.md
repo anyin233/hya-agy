@@ -20,15 +20,24 @@ Limits:
 - hya's reasoning effort setting is ignored. Pick the effort through the model ID, such as `gemini-4-neon-high`.
 - Each round includes agy's own system prompt, about 12k tokens, mostly served from agy's cache.
 
+hya-agy is a community bundle, not part of hya. It drives agy's documented headless mode (`agy -p`) with your own sign-in. It never reads, copies or reuses Antigravity credentials. Your use of Antigravity stays under Google's terms for it, and you carry the account risk of automated use.
+
 ## Install
 
 Requires `agy`, signed in (`agy` once interactively).
 
 ```sh
+hya bundle registry add anyin233-agy https://raw.githubusercontent.com/anyin233/hya-agy/main/registry
+hya bundle install --registry anyin233-agy anyin233/agy -y
+```
+
+Or install a downloaded release archive directly:
+
+```sh
 hya bundle install -y ./anyin233-agy-0.1.0-x86_64-unknown-linux-gnu.hyabundle
 ```
 
-The bundle installs at trust tier `local` and needs no tool plane.
+The bundle installs at trust tier `local` and needs no tool plane. Restart the hya server after installing or upgrading (`hya server restart`), so the new service takes the port.
 
 ## Configure
 
