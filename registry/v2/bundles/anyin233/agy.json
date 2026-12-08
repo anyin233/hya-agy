@@ -27,6 +27,22 @@
           ]
         }
       ]
+    },
+    {
+      "version": "0.2.0",
+      "published_at": "2026-12-08T02:49:50Z",
+      "hya_version_req": ">=0.60.0",
+      "requires": [],
+      "runtime_kind": "js",
+      "artifacts": [
+        {
+          "target": "any",
+          "filename": "anyin233-agy-0.2.0-any.hyabundle",
+          "download_url": "https://github.com/anyin233/hya-agy/releases/download/v0.2.0/anyin233-agy-0.2.0-any.hyabundle",
+          "sha256": "6fe607664bf2ca3c8c84ffa73bf01ce7eca2ee8c785be2e8b384ca5a8f0f714a",
+          "size_bytes": 60541
+        }
+      ]
     }
   ]
 }

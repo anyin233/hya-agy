@@ -1,20 +1,20 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-08T01:55:14Z",
+  "generated_at": "2026-12-08T02:49:50Z",
   "profiles": [],
   "bundles": [
     {
       "id": "anyin233/agy",
       "publisher": "anyin233",
       "name": "agy",
-      "summary": "Gemini and other Antigravity models for hya through the agy CLI (third-party bridge).",
-      "runtime_kind": "native",
+      "summary": "Gemini and other Antigravity models for hya through agy's ACP server (third-party).",
+      "runtime_kind": "js",
       "has_tui": false,
       "trust_tier": "local",
       "capabilities": [
-        "services"
+        "providers"
       ],
-      "latest_version": "0.1.0",
+      "latest_version": "0.2.0",
       "tags": [
         "provider",
         "gemini",
@@ -22,7 +22,7 @@
         "agy"
       ],
       "supported_targets": [
-        "x86_64-unknown-linux-gnu"
+        "any"
       ],
       "supports_source_build": false
     }
