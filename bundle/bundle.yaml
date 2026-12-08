@@ -1,0 +1,17 @@
+kind: Bundle
+schema_version: 2
+identity:
+  id: anyin233/agy
+  version: "0.1.0"
+  publisher: anyin233
+namespace: agy
+runtime:
+  kind: native
+  abi_version: 3
+  library: native/libhya_agy.so
+  required_interfaces:
+    - { interface_id: 6, min_revision: 1 }
+  capabilities: [services]
+assets:
+  - id: config-example
+    path: config.example.toml
