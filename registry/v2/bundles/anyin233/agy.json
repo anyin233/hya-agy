@@ -1,0 +1,32 @@
+{
+  "schema_version": 2,
+  "id": "anyin233/agy",
+  "publisher": "anyin233",
+  "trust_tier": "local",
+  "homepage": "https://github.com/anyin233/hya-agy",
+  "versions": [
+    {
+      "version": "0.1.0",
+      "published_at": "2026-12-08T01:55:14Z",
+      "hya_version_req": ">=0.60.0",
+      "requires": [],
+      "runtime_kind": "native",
+      "artifacts": [
+        {
+          "target": "x86_64-unknown-linux-gnu",
+          "filename": "anyin233-agy-0.1.0-x86_64-unknown-linux-gnu.hyabundle",
+          "download_url": "https://github.com/anyin233/hya-agy/releases/download/v0.1.0/anyin233-agy-0.1.0-x86_64-unknown-linux-gnu.hyabundle",
+          "sha256": "fc58aba460498b78ecf750abd46f2bdf5eed1065d19e88dd8029f88cb1a5a4c4",
+          "size_bytes": 9500107,
+          "abi_major": 3,
+          "required_interfaces": [
+            {
+              "interface_id": 6,
+              "min_revision": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
