@@ -1,13 +1,5 @@
 # ~/.config/hya/bundles/anyin233/agy.toml
 
-# Loopback address of the endpoint hya's `agy` provider points at.
-# models.toml: base_url = "http://127.0.0.1:47811/v1"
-listen = "127.0.0.1:47811"
-
 # The agy executable. Use an absolute path when the hya server's PATH lacks it,
 # as under a systemd user unit.
 agy = "agy"
-
-# When set, requests must send `Authorization: Bearer <api_key>`. Set the same
-# value as the provider's API key. Recommended on machines shared with other users.
-# api_key = "{file:/home/me/.config/hya/agy.key}"

@@ -22,10 +22,9 @@ jobs:
           (cd /tmp/hya && sha256sum -c --ignore-missing SHA256SUMS)
           tar -xJf /tmp/hya/hya-*.tar.xz -C /tmp/hya
           echo "/tmp/hya/hya-$HYA_VERSION-x86_64-unknown-linux-gnu/bin" >> "$GITHUB_PATH"
-      - name: Install Rust
-        run: rustup show active-toolchain || rustup toolchain install
-      - name: Test
-        run: ./scripts/fetch-sdk.sh && cargo test --locked
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
       - name: Package
         run: echo "ARCHIVE=$(./scripts/package.sh | tail -n 1)" >> "$GITHUB_ENV"
       - name: Publish release

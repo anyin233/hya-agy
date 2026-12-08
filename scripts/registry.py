@@ -5,27 +5,19 @@ Usage: scripts/registry.py VERSION
 Downloads the release archive, records its size and sha256, and rewrites
 registry/v2/index.json and registry/v2/bundles/anyin233/agy.json.
 """
-import datetime, hashlib, json, pathlib, re, subprocess, sys, tempfile
+import datetime, hashlib, json, pathlib, subprocess, sys, tempfile
 
 REPO = "anyin233/hya-agy"
 ID, PUBLISHER, NAME = "anyin233/agy", "anyin233", "agy"
-TARGET = "x86_64-unknown-linux-gnu"
+TARGET = "any"
 HYA_VERSION_REQ = ">=0.60.0"
-SUMMARY = "Gemini and other Antigravity models for hya through the agy CLI (third-party bridge)."
+SUMMARY = "Gemini and other Antigravity models for hya through agy's ACP server (third-party)."
 
 root = pathlib.Path(__file__).resolve().parent.parent
 version = sys.argv[1]
 manifest = (root / "bundle/bundle.yaml").read_text()
 if f'version: "{version}"' not in manifest:
     sys.exit(f"bundle/bundle.yaml is not at version {version}")
-interfaces = [
-    {"interface_id": int(i), "min_revision": int(r)}
-    for i, r in re.findall(r"\{ interface_id: (\d+), min_revision: (\d+) \}", manifest)
-]
-# The host requires these to equal the archive's runtime block exactly, absent fields included.
-abi = {"abi_major": 3, "required_interfaces": interfaces}
-if m := re.search(r"^  encoding: (\w+)$", manifest, re.M):
-    abi["encoding"] = m.group(1)
 filename = f"anyin233-agy-{version}-{TARGET}.hyabundle"
 with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["gh", "release", "download", f"v{version}", "-R", REPO, "-D", tmp, "-p", filename], check=True)
@@ -42,14 +34,13 @@ bundle["versions"] = [v for v in bundle["versions"] if v["version"] != version] 
     "published_at": now,
     "hya_version_req": HYA_VERSION_REQ,
     "requires": [],
-    "runtime_kind": "native",
+    "runtime_kind": "js",
     "artifacts": [{
         "target": TARGET,
         "filename": filename,
         "download_url": f"https://github.com/{REPO}/releases/download/v{version}/{filename}",
         "sha256": hashlib.sha256(data).hexdigest(),
         "size_bytes": len(data),
-        **abi,
     }],
 }]
 index = {
@@ -58,8 +49,8 @@ index = {
     "profiles": [],
     "bundles": [{
         "id": ID, "publisher": PUBLISHER, "name": NAME, "summary": SUMMARY,
-        "runtime_kind": "native", "has_tui": False, "trust_tier": "local",
-        "capabilities": ["services"], "latest_version": version,
+        "runtime_kind": "js", "has_tui": False, "trust_tier": "local",
+        "capabilities": ["providers"], "latest_version": version,
         "tags": ["provider", "gemini", "antigravity", "agy"],
         "supported_targets": [TARGET], "supports_source_build": False,
     }],
