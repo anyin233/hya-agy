@@ -55,6 +55,13 @@ base_url = "http://agy.invalid" # unused; hya requires an http(s) URL
 
 hya discovers the models from `agy models`: `hya model list` shows them as `agy/gemini-4-neon`, `agy/gemini-4-carbon` and so on. Select one with `hya --model agy/gemini-4-neon`, or `/model` in the TUI, and pick the effort as for any other model.
 
+`hya exec` does not discover models itself. Run `hya model list` once after configuring the provider, or list the models you use:
+
+```toml
+[[providers.agy.models]]
+id = "gemini-4-neon"
+```
+
 The bundle's own settings are optional. Put them in `~/.config/hya/bundles/anyin233/agy.toml` (see [`bundle/config.example.toml`](bundle/config.example.toml)).
 
 | Key | Default | Meaning |
@@ -63,6 +70,7 @@ The bundle's own settings are optional. Put them in `~/.config/hya/bundles/anyin
 
 ## Troubleshooting
 
+- **`unknown provider for model: agy/...`**: hya has not discovered the models yet. Run `hya model list`, or list the models in `models.toml` as shown above.
 - **No `agy/...` models**: `agy models` failed, or `agy` is not on the hya server's `PATH`. Run `agy models` in the same environment to see why.
 - **Errors from agy** (unknown model, sign-in, quota) appear as provider errors in hya, with agy's message.
 - agy saves every session the bridge starts as a conversation. Remove old ones with `agy conversations clean`.
