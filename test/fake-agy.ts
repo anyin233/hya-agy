@@ -5,6 +5,10 @@
  * - `wait` runs until cancelled;
  * - `call <tool> <json>` calls that hya tool through the MCP server and reports its result,
  *   or with `timeout` also in the prompt, fails the call after 200 ms as agy's deadline would;
+ * - `upstream` fails the model request the way agy does: the error as text, then end_turn
+ *   without usage. So does any prompt while a hya tool declares an array without `items`,
+ *   which Gemini rejects;
+ * - `warn` replies with text that starts with a warning sign;
  * - anything else is echoed.
  */
 
@@ -64,6 +68,8 @@ interface Session {
   system?: string;
   mcp?: Mcp;
   tools: string[];
+  /** A hya tool array without `items`, by JSON path. */
+  bare?: string;
   cancelled: boolean;
 }
 const sessions = new Map<string, Session>();
@@ -85,6 +91,11 @@ async function prompt(s: Session, text: string, last: string): Promise<unknown> 
     ],
   });
   const readFile = perm.result.outcome.optionId;
+  if (last.includes("upstream") || s.bare) {
+    say(s, `\n\u26a0 INVALID_ARGUMENT (code 400): * ${s.bare ?? "GenerateContentRequest.contents"}: missing field.\n`);
+    return { stopReason: "end_turn" };
+  }
+  if (last.includes("warn")) say(s, "\u26a0 careful");
   if (last.includes("wait")) {
     while (!s.cancelled) await Bun.sleep(10);
     return { stopReason: "cancelled" };
@@ -122,6 +133,22 @@ async function prompt(s: Session, text: string, last: string): Promise<unknown> 
   };
 }
 
+function bareArray(schema: any, at: string): string | undefined {
+  if (Array.isArray(schema)) {
+    for (const [i, v] of schema.entries()) {
+      const found = bareArray(v, `${at}[${i}]`);
+      if (found) return found;
+    }
+  } else if (schema && typeof schema === "object") {
+    if (schema.type === "array" && !("items" in schema)) return `${at}.items`;
+    for (const [k, v] of Object.entries(schema)) {
+      const found = bareArray(v, `${at}.${k}`);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
 async function handle(m: Msg): Promise<unknown> {
   const p = m.params;
   switch (m.method) {
@@ -134,6 +161,7 @@ async function handle(m: Msg): Promise<unknown> {
         await s.mcp.request("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "fake" } });
         const list = await s.mcp.request("tools/list", {});
         s.tools = list.result.tools.map((t: { name: string }) => t.name);
+        for (const t of list.result.tools) s.bare ??= bareArray(t.inputSchema, `${t.name}.parameters`);
       }
       sessions.set(s.id, s);
       return { sessionId: s.id };

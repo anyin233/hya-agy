@@ -11,7 +11,7 @@ import { relay } from "./mcp";
 import { isRecord } from "./render";
 import { ProviderError, type StreamStart } from "./types";
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 const EFFORTS = ["low", "medium", "high", "xhigh"];
 
 export const PROVIDER = {
@@ -79,8 +79,12 @@ async function listModels(agy: string) {
   return parseModels(out);
 }
 
-function wireError(err: unknown): { kind: string; message: string } {
-  if (err instanceof ProviderError) return { kind: err.kind, message: err.message };
+function wireError(err: unknown): { kind: string; message: string; status?: number } {
+  if (err instanceof ProviderError) {
+    return err.status === undefined
+      ? { kind: err.kind, message: err.message }
+      : { kind: err.kind, message: err.message, status: err.status };
+  }
   return { kind: "transport", message: err instanceof Error ? err.message : String(err) };
 }
 

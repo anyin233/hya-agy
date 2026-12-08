@@ -249,9 +249,27 @@ export class Bridge {
       open = undefined;
       return [end];
     };
+    // agy reports a failed model request as a turn whose text is the error. Until this round's
+    // text shows it is not one, hold it back so an error does not reach the transcript.
+    let held: string | undefined = "";
     while (true) {
       const s = await next(e);
       if (s.kind === "error") throw s.error;
+      if (s.kind === "text" && held !== undefined) {
+        held += s.text;
+        if (/^\s*$|^\s*\u26a0/.test(held)) continue;
+        s.text = held;
+        held = undefined;
+      }
+      if ((s.kind === "call" || s.kind === "done") && held) {
+        const failure = s.kind === "done" ? upstreamError(held, s.result) : undefined;
+        if (failure) throw failure;
+        const text = held;
+        held = undefined;
+        e.signals.unshift(s);
+        e.signals.unshift({ kind: "text", text });
+        continue;
+      }
       if (s.kind === "text" || s.kind === "thought") {
         const kind = s.kind === "text" ? "text" : "reasoning";
         const out: Event[] = [];
@@ -393,6 +411,17 @@ export function thoughtLevel(effort: ReasoningEffort | null | undefined): string
     default:
       return effort;
   }
+}
+
+/**
+ * A failed model request that agy ended as a normal turn: text such as
+ * `⚠ INVALID_ARGUMENT (code 400): …` and a result without usage. A real reply always carries usage.
+ */
+export function upstreamError(text: string, result: Record<string, unknown>): ProviderError | undefined {
+  if (result.stopReason !== "end_turn" || result.usage !== undefined) return undefined;
+  const m = /^\s*\u26a0\s*(([A-Z_]+) \(code (\d{3})\):[\s\S]*?)\s*$/.exec(text);
+  if (!m) return undefined;
+  return new ProviderError("http_status", `agy: ${m[1]}`, Number(m[3]));
 }
 
 function finishReason(stop: unknown): FinishReason {

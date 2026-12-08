@@ -156,6 +156,45 @@ test("cancelling a round ends its stream", async () => {
   expect(error).toEqual({ kind: "stream_interrupted", message: "stream cancelled" });
 });
 
+test("a model request agy reports as text fails the round with its HTTP status", async () => {
+  const { events, error } = await provider.stream({
+    session: "e", message: "e2", model: "gemini-4-neon", messages: [user("e1", "upstream")], tools: [],
+  });
+  expect(error).toMatchObject({ kind: "http_status", status: 400 });
+  expect(error.message).toStartWith("agy: INVALID_ARGUMENT (code 400): * GenerateContentRequest.contents");
+  expect(events.filter((e) => e.type.startsWith("text_"))).toEqual([]);
+  expect(finished(events)).toBeUndefined();
+});
+
+test("a reply that starts with a warning sign is still text", async () => {
+  const { events, error } = await provider.stream({
+    session: "w", message: "w2", model: "gemini-4-neon", messages: [user("w1", "warn")], tools: [],
+  });
+  expect(error).toBeNull();
+  expect(text(events)).toStartWith("\u26a0 careful");
+  expect(finished(events)).toMatchObject({ finish: "stop" });
+});
+
+test("tool arrays reach agy with items, so Gemini accepts them", async () => {
+  const bare: ToolSchema = {
+    name: "ask",
+    description: "Ask",
+    input_schema: {
+      type: "object",
+      properties: {
+        questions: { type: "array" },
+        nested: { anyOf: [{ type: ["array", "null"] }, { type: "string" }] },
+        tags: { type: "array", items: { type: "string" } },
+      },
+    },
+  };
+  const { events, error } = await provider.stream({
+    session: "i", message: "i2", model: "gemini-4-neon", messages: [user("i1", "hello")], tools: [bare],
+  });
+  expect(error).toBeNull();
+  expect(text(events)).toEndWith("hello");
+});
+
 test("models group effort variants", () => {
   const models = parseModels(
     "Fetching available models...\ngemini-4-neon-high\tGemini 4 Neon (High)\ngemini-4-neon-low\tGemini 4 Neon (Low)\n" +

@@ -61,6 +61,8 @@ export class ProviderError extends Error {
   constructor(
     readonly kind: WireErrorKind,
     message: string,
+    /** The HTTP status of an `http_status` error. */
+    readonly status?: number,
   ) {
     super(message);
   }

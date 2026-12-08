@@ -33,6 +33,21 @@ export function wireNames(tools: readonly ToolSchema[]): Map<string, ToolSchema>
   return out;
 }
 
+/**
+ * Gemini rejects a whole request when any array schema lacks `items`, and agy sends every
+ * tool with every request, so give such arrays an unconstrained item schema.
+ */
+export function withArrayItems(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(withArrayItems);
+  if (!isRecord(schema)) return schema;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(schema)) out[k] = withArrayItems(v);
+  const type = schema.type;
+  const array = type === "array" || (Array.isArray(type) && type.includes("array"));
+  if (array && !("items" in schema)) out.items = {};
+  return out;
+}
+
 export class McpHub {
   private readonly server: Server;
   private readonly sockets = new Map<string, Set<Socket>>();
@@ -100,7 +115,7 @@ export class McpHub {
             tools: [...session.tools].map(([name, t]) => ({
               name,
               description: t.description,
-              inputSchema: t.input_schema,
+              inputSchema: withArrayItems(t.input_schema),
             })),
           });
         case "tools/call": {

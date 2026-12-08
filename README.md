@@ -73,6 +73,8 @@ The bundle's own settings are optional. Put them in `~/.config/hya/bundles/anyin
 - **`unknown provider for model: agy/...`**: hya has not discovered the models yet. Run `hya model list`, or list the models in `models.toml` as shown above.
 - **No `agy/...` models**: `agy models` failed, or `agy` is not on the hya server's `PATH`. Run `agy models` in the same environment to see why.
 - **Errors from agy** (unknown model, sign-in, quota) appear as provider errors in hya, with agy's message.
+- **A failed model request** fails the turn with its HTTP status, such as `agy: INVALID_ARGUMENT (code 400): …`. agy ends such a turn as if the model had replied with the error text, so the bridge recognizes it: the text starts with `⚠ <STATUS> (code <N>):` and agy reports no token usage. 429 and 5xx errors are retried like those of any other provider.
+- **Tool schemas**: Gemini rejects a request when any tool parameter array has no `items`, so the bridge gives such arrays an unconstrained `items: {}` before agy sees them.
 - agy saves every session the bridge starts as a conversation. Remove old ones with `agy conversations clean`.
 
 ## Build
