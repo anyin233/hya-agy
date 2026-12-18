@@ -61,6 +61,7 @@ function toNode(stream: ReadableStream<Uint8Array>) {
 }
 
 interface Session {
+  server?: string;
   id: string;
   n: number;
   model?: string;
@@ -102,15 +103,22 @@ async function prompt(s: Session, text: string, last: string): Promise<unknown> 
   }
   const call = /call (\S+) (\{.*\})/.exec(last);
   if (call && s.mcp) {
-    const name = `mcp_hya_${call[1]}`;
+    const name = last.includes("generic") ? "call_mcp_tool" : `mcp_${s.server}_${call[1]}`;
+    const args = { ServerName: last.includes("foreign") ? "hya_other" : s.server, ToolName: call[1], Arguments: JSON.parse(call[2]) };
+    const rawInput = last.includes("conflict") ? { ...args, ServerName: "other" } : args;
     const p = await ask("session/request_permission", {
       sessionId: s.id,
-      toolCall: { toolCallId: "t2", name, title: name },
+      toolCall: { toolCallId: "t2", name, title: name, args, rawInput },
       options: [
         { optionId: "allow", name: "Allow", kind: "allow_once" },
         { optionId: "deny", name: "Deny", kind: "reject_once" },
       ],
     });
+    if (last.includes("expect-deny")) {
+      if (p.result.outcome.optionId !== "deny") throw new Error("unexpected approval");
+      if (!last.includes("conflict")) say(s, "  ");
+      return { stopReason: "end_turn", usage: {} };
+    }
     if (p.result.outcome.optionId !== "allow") throw new Error("hya tool denied");
     const pending = s.mcp.request("tools/call", { name: call[1], arguments: JSON.parse(call[2]) });
     if (last.includes("timeout")) {
@@ -157,6 +165,7 @@ async function handle(m: Msg): Promise<unknown> {
     case "session/new": {
       const s: Session = { id: `s${++created}`, n: created, system: p._meta?.antigravity?.systemPrompt?.append, tools: [], cancelled: false };
       for (const srv of p.mcpServers) {
+        s.server = srv.name;
         s.mcp = new Mcp(srv.command, srv.args);
         await s.mcp.request("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "fake" } });
         const list = await s.mcp.request("tools/list", {});

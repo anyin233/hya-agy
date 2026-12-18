@@ -214,3 +214,20 @@ test("long input is split into prompts at character boundaries", () => {
   expect(prompts.length).toBe(2);
   expect(prompts[1].at(-1)).toEqual({ type: "text", text: "last" });
 });
+
+test("AGY generic MCP calls reach the session relay", async () => {
+  const r = await provider.stream({ session: "generic", message: "g2", model: "gemini-4-carbon",
+    tools, messages: [user("g1", 'generic call read {"path":"x"}')] });
+  expect(r.error).toBeNull();
+  expect(r.events.find((e) => e.type === "tool_call_requested")).toMatchObject({ name: "read", input: { path: "x" } });
+  expect(finished(r.events).finish).toBe("tool_calls");
+});
+
+for (const scenario of ["generic conflict call read", "generic foreign call read", "generic call unknown", "call unknown"]) {
+  test(`reject ${scenario} and surface empty turns`, async () => {
+    const r = await provider.stream({ session: scenario, message: "d2", model: "gemini-4-carbon",
+      tools, messages: [user("d1", `${scenario} {} expect-deny`)] });
+    expect(r.error.message).toContain("without an answer or tool call");
+    expect(finished(r.events)).toBeUndefined();
+  });
+}

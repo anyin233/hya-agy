@@ -28,7 +28,19 @@ import {
 } from "./types";
 
 const MAX_SESSIONS = 16;
-const MCP_PREFIX = "mcp_hya_";
+
+/** AGY 1.6 wraps MCP calls. Check both target representations when supplied. */
+function allowedTool(e: Entry, tool: Record<string, unknown>): boolean {
+  const name = tool.name ?? tool.title;
+  const prefix = `mcp_${e.server}_`;
+  if (typeof name === "string" && name.startsWith(prefix)) return e.tools.has(name.slice(prefix.length));
+  if (name !== "call_mcp_tool") return false;
+  const input = tool.args ?? tool.rawInput;
+  if (!isRecord(input) || input.ServerName !== e.server ||
+      typeof input.ToolName !== "string" || !e.tools.has(input.ToolName)) return false;
+  return [tool.args, tool.rawInput].every((x) => x === undefined ||
+    (isRecord(x) && x.ServerName === e.server && x.ToolName === input.ToolName));
+}
 
 /**
  * agy runs some built-in tools, read_file among them, without asking the client. This
@@ -48,12 +60,11 @@ const HOOKS = {
 };
 
 /** agy's own system prompt offers its built-in tools; a denied one ends agy's turn without an answer. */
-function toolGuide(tools: number): string {
+function toolGuide(tools: number, server: string): string {
   return tools === 0
     ? "In this conversation no tools are available: your built-in tools are disabled. Answer directly."
-    : `Only the tools whose names start with ${MCP_PREFIX} are available. Your built-in tools ` +
-        "(file viewing and editing, search, commands, browser and others) are disabled, and calling one ends " +
-        `your turn without an answer. Use the ${MCP_PREFIX} tools instead.`;
+    : `Use only MCP server ${server} via call_mcp_tool (ServerName: "${server}", ToolName, Arguments) ` +
+        `or its directly advertised mcp_${server}_ tools. Built-in tools are disabled.`;
 }
 
 type Signal =
@@ -67,6 +78,8 @@ interface Entry {
   session: string;
   key: string;
   token: string;
+  server: string;
+  approved: Set<string>;
   acpId?: string;
   tools: Map<string, ToolSchema>;
   call(call: McpCall): void;
@@ -178,6 +191,9 @@ export class Bridge {
       session: p.session,
       key,
       token: randomUUID(),
+      // Avoid agy's implicit renaming when multiple sessions register the same server.
+      server: "hya_" + randomUUID().slice(0, 8),
+      approved: new Set(),
       tools: wireNames(p.tools),
       call: (call) => {
         if (e.muted) return call.reply("The input is not complete yet. Wait for its last part before calling tools.", true);
@@ -201,8 +217,8 @@ export class Bridge {
     try {
       const mcpServers = p.tools.length === 0
         ? []
-        : [{ name: "hya", command: this.relay[0], args: [...this.relay.slice(1), this.hub.path, e.token], env: [] }];
-      const append = [toolGuide(p.tools.length), p.system].filter(Boolean).join("\n\n");
+        : [{ name: e.server, command: this.relay[0], args: [...this.relay.slice(1), this.hub.path, e.token], env: [] }];
+      const append = [toolGuide(p.tools.length, e.server), p.system].filter(Boolean).join("\n\n");
       const meta = { antigravity: { systemPrompt: { append } } };
       const created = await acp.request("session/new", { cwd: this.dir, mcpServers, _meta: meta });
       if (e.closed) {
@@ -249,6 +265,7 @@ export class Bridge {
       open = undefined;
       return [end];
     };
+    let visible = false;
     // agy reports a failed model request as a turn whose text is the error. Until this round's
     // text shows it is not one, hold it back so an error does not reach the transcript.
     let held: string | undefined = "";
@@ -271,6 +288,7 @@ export class Bridge {
         continue;
       }
       if (s.kind === "text" || s.kind === "thought") {
+        if (s.kind === "text" && s.text.trim()) visible = true;
         const kind = s.kind === "text" ? "text" : "reasoning";
         const out: Event[] = [];
         if (open?.kind !== kind) {
@@ -301,6 +319,11 @@ export class Bridge {
         await emit(out.map(ev));
         return;
       } else {
+        if (!visible && finishReason(s.result.stopReason) === "stop") {
+          await emit(closeOpen().map(ev));
+          throw new ProviderError("transport", "agy ended without an answer or tool call; check MCP permissions");
+        }
+        e.approved.clear();
         const tokens = e.usage;
         addUsage(tokens, s.result.usage);
         e.usage = zeroUsage();
@@ -324,7 +347,7 @@ export class Bridge {
         // agy waits 3 minutes for an MCP call, then fails it and lets the model go on. That turn
         // no longer matches hya's transcript, so the next round starts a new agy session.
         if (update.sessionUpdate === "tool_call_update" && update.status === "failed" && e.unreplied > 0 &&
-            typeof update.name === "string" && update.name.startsWith(MCP_PREFIX)) {
+            typeof update.toolCallId === "string" && e.approved.has(update.toolCallId)) {
           return this.close(e, new ProviderError("stream_interrupted", "agy stopped waiting for a hya tool result"));
         }
         const content = update.content;
@@ -334,10 +357,11 @@ export class Bridge {
       },
       permission: (params) => {
         const tool = isRecord(params.toolCall) ? params.toolCall : {};
-        const name = tool.name ?? tool.title;
-        const allow = typeof name === "string" && name.startsWith(MCP_PREFIX);
+        const e = this.byAcp.get(params.sessionId as string);
+        const allow = e && allowedTool(e, tool);
+        if (allow && typeof tool.toolCallId === "string") e.approved.add(tool.toolCallId);
         const options = (params.options ?? []) as { optionId: string; kind: string }[];
-        return options.find((o) => o.kind.startsWith(allow ? "allow" : "reject"))?.optionId;
+        return options.find((o) => o.kind === (allow ? "allow_once" : "reject_once"))?.optionId;
       },
       exit: (error) => {
         if (this.acp === acp) {
